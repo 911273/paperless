@@ -79,6 +79,7 @@ class LLMEmbeddingBackend(models.TextChoices):
     HUGGINGFACE = ("huggingface", _("Huggingface"))
 
 
+
 class LLMBackend(models.TextChoices):
     """
     Matches to --llm-backend
@@ -86,6 +87,12 @@ class LLMBackend(models.TextChoices):
 
     OPENAI_LIKE = ("openai-like", _("OpenAI-compatible"))
     OLLAMA = ("ollama", _("Ollama"))
+
+
+class OCRBackend(models.TextChoices):
+    TESSERACT = ("tesseract", _("Tesseract"))
+    AI = ("ai", _("AI (Vision)"))
+    PADDLE = ("paddle", _("PaddleOCR (Vietnamese)"))
 
 
 class ApplicationConfiguration(AbstractSingletonModel):
@@ -99,6 +106,13 @@ class ApplicationConfiguration(AbstractSingletonModel):
         blank=True,
         max_length=8,
         choices=OutputTypeChoices.choices,
+    )
+
+    ocr_backend = models.CharField(
+        verbose_name=_("Sets the OCR backend"),
+        default=OCRBackend.TESSERACT,
+        max_length=16,
+        choices=OCRBackend.choices,
     )
 
     """
@@ -337,6 +351,26 @@ class ApplicationConfiguration(AbstractSingletonModel):
         blank=True,
         null=True,
         max_length=256,
+    )
+
+    ocr_correction_model = models.CharField(
+        verbose_name=_("Model dùng để hiệu đính OCR tiếng Việt (vd: qwen2.5:7b)"),
+        blank=True,
+        null=True,
+        max_length=128,
+    )
+
+    ocr_correction_endpoint = models.CharField(
+        verbose_name=_("Endpoint của model hiệu đính OCR (mặc định dùng LLM endpoint)"),
+        blank=True,
+        null=True,
+        max_length=256,
+    )
+
+    ocr_correction_enabled = models.BooleanField(
+        verbose_name=_("Bật hiệu đính OCR bằng LLM"),
+        null=True,
+        default=True,
     )
 
     class Meta:

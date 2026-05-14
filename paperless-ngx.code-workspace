@@ -19,7 +19,6 @@
 			"path": "./docs",
 			"name": "Documentation"
 		}
-
 	],
 	"settings": {
 		"files.exclude": {
@@ -37,7 +36,9 @@
 		},
 		"python.languageServer": "Pylance",
 		"python.defaultInterpreterPath": "${workspaceFolder:paperless-ngx}/.venv/bin/python3",
-		"python.analysis.extraPaths": ["${workspaceFolder:paperless-ngx}/src"],
+		"python.analysis.extraPaths": [
+			"${workspaceFolder:paperless-ngx}/src"
+		],
 		"python.analysis.inlayHints.pytestParameters": true,
 		"python.testing.pytestEnabled": true,
 		"python.testing.unittestEnabled": false,
@@ -48,10 +49,17 @@
 				"source.fixAll.ruff": "explicit",
 				"source.organizeImports.ruff": "explicit"
 			}
-		}
+		},
+		"powershell.cwd": "paperless-ngx"
 	},
 	"extensions": {
-		"recommendations": ["ms-python.python", "charliermarsh.ruff", "editorconfig.editorconfig"],
-		"unwantedRecommendations": ["ms-python.black-formatter"]
+		"recommendations": [
+			"ms-python.python",
+			"charliermarsh.ruff",
+			"editorconfig.editorconfig"
+		],
+		"unwantedRecommendations": [
+			"ms-python.black-formatter"
+		]
 	}
 }

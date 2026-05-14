@@ -63,12 +63,26 @@ class OcrConfig(OutputTypeConfig):
     rotate_threshold: float = dataclasses.field(init=False)
     max_image_pixel: float | None = dataclasses.field(init=False)
     color_conversion_strategy: ColorConvertChoices = dataclasses.field(init=False)
+    ocr_backend: str = dataclasses.field(init=False)
     user_args: dict[str, str] | None = dataclasses.field(init=False)
 
     def __post_init__(self) -> None:
         super().__post_init__()
 
         app_config = self._get_config_instance()
+
+        # Ưu tiên: env/.env → DB → mặc định tesseract
+        # Lý do: DB field có default="tesseract" nên không thể phân biệt
+        # "người dùng chọn tesseract" vs "chưa cấu hình". Dùng env để override.
+        _env_backend = getattr(settings, "OCR_BACKEND", None)
+        _db_backend = app_config.ocr_backend  # có thể là "tesseract" (default)
+        # env thắng nếu khác "tesseract" (tức là người dùng đã đặt trong .env)
+        if _env_backend and _env_backend != "tesseract":
+            self.ocr_backend = _env_backend
+        elif _db_backend:
+            self.ocr_backend = _db_backend
+        else:
+            self.ocr_backend = "tesseract"
 
         self.pages = app_config.pages or settings.OCR_PAGES
         self.language = app_config.language or settings.OCR_LANGUAGE
@@ -219,3 +233,52 @@ class AIConfig(BaseConfig):
     @property
     def llm_index_enabled(self) -> bool:
         return bool(self.ai_enabled and self.llm_embedding_backend)
+
+
+@dataclasses.dataclass
+class OcrCorrectionConfig(BaseConfig):
+    """
+    Cấu hình riêng cho bộ hiệu đính OCR tiếng Việt bằng LLM (Qwen, Llama...).
+    Dùng model riêng tách biệt với LLM chính để tối ưu hiệu suất.
+    """
+
+    correction_enabled: bool = dataclasses.field(init=False)
+    correction_model: str = dataclasses.field(init=False)
+    correction_endpoint: str = dataclasses.field(init=False)
+    # Kế thừa backend + api_key từ LLM chính
+    llm_backend: str = dataclasses.field(init=False)
+    llm_api_key: str = dataclasses.field(init=False)
+    llm_allow_internal_endpoints: bool = dataclasses.field(init=False)
+
+    def __post_init__(self) -> None:
+        import os
+        app_config = self._get_config_instance()
+        ai_cfg = AIConfig()
+
+        # Bật/tắt correction
+        enabled = app_config.ocr_correction_enabled
+        self.correction_enabled = enabled if enabled is not None else True
+
+        # Model ưu tiên: DB → env → llm_model → "qwen2.5:7b"
+        self.correction_model = (
+            app_config.ocr_correction_model
+            or os.environ.get("PAPERLESS_OCR_CORRECTION_MODEL")
+            or ai_cfg.llm_model
+            or "qwen2.5:7b"
+        )
+
+        # Endpoint ưu tiên: DB → env → llm_endpoint → Ollama default
+        self.correction_endpoint = (
+            app_config.ocr_correction_endpoint
+            or os.environ.get("PAPERLESS_OCR_CORRECTION_ENDPOINT")
+            or ai_cfg.llm_endpoint
+            or "http://localhost:11434"
+        )
+
+        self.llm_backend = (
+            ai_cfg.llm_backend
+            or os.environ.get("PAPERLESS_LLM_BACKEND")
+            or "ollama"
+        )
+        self.llm_api_key = ai_cfg.llm_api_key or ""
+        self.llm_allow_internal_endpoints = ai_cfg.llm_allow_internal_endpoints

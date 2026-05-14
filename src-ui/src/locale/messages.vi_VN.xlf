@@ -12983,6 +12983,26 @@
         </context-group>
         <target state="final">Kết thúc</target>
       </trans-unit>
+      <trans-unit id="3419681791450150574" datatype="html" approved="yes">
+        <source>Progress</source>
+        <target state="final">Tiến độ</target>
+      </trans-unit>
+      <trans-unit id="7645363154585727553" datatype="html" approved="yes">
+        <source>OCR Backend</source>
+        <target state="final">Cơ chế OCR</target>
+      </trans-unit>
+      <trans-unit id="2088622088521323137" datatype="html" approved="yes">
+        <source>Enable OCR Correction (Vietnamese)</source>
+        <target state="final">Bật sửa lỗi OCR (tiếng Việt)</target>
+      </trans-unit>
+      <trans-unit id="185298795703647168" datatype="html" approved="yes">
+        <source>OCR Correction Model</source>
+        <target state="final">Mẫu sửa lỗi OCR</target>
+      </trans-unit>
+      <trans-unit id="5796819584615427773" datatype="html" approved="yes">
+        <source>OCR Correction Endpoint</source>
+        <target state="final">Endpoint sửa lỗi OCR</target>
+      </trans-unit>
     </body>
   </file>
 </xliff>

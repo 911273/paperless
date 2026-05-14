@@ -5135,7 +5135,7 @@ def serve_logo(request: HttpRequest, filename: str | None = None) -> FileRespons
         raise Http404("No logo configured")
 
     path = app_logo.path
-    content_type = magic.from_file(path, mime=True) or "application/octet-stream"
+    content_type = magic.from_file(str(path), mime=True) or "application/octet-stream"
 
     return FileResponse(
         app_logo.open("rb"),

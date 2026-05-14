@@ -17,6 +17,11 @@ export enum ModeConfig {
   OFF = 'off',
 }
 
+export enum OCRBackendConfig {
+  TESSERACT = 'tesseract',
+  AI = 'ai',
+}
+
 export enum ArchiveFileConfig {
   AUTO = 'auto',
   ALWAYS = 'always',
@@ -178,6 +183,35 @@ export const PaperlessConfigOptions: ConfigOption[] = [
     title: $localize`OCR Arguments`,
     type: ConfigOptionType.JSON,
     config_key: 'PAPERLESS_OCR_USER_ARGS',
+    category: ConfigCategory.OCR,
+  },
+  {
+    key: 'ocr_backend',
+    title: $localize`OCR Backend`,
+    type: ConfigOptionType.Select,
+    choices: mapToItems(OCRBackendConfig),
+    config_key: 'PAPERLESS_OCR_BACKEND',
+    category: ConfigCategory.OCR,
+  },
+  {
+    key: 'ocr_correction_enabled',
+    title: $localize`Enable OCR Correction (Vietnamese)`,
+    type: ConfigOptionType.Boolean,
+    config_key: 'PAPERLESS_OCR_CORRECTION_ENABLED',
+    category: ConfigCategory.OCR,
+  },
+  {
+    key: 'ocr_correction_model',
+    title: $localize`OCR Correction Model`,
+    type: ConfigOptionType.String,
+    config_key: 'PAPERLESS_OCR_CORRECTION_MODEL',
+    category: ConfigCategory.OCR,
+  },
+  {
+    key: 'ocr_correction_endpoint',
+    title: $localize`OCR Correction Endpoint`,
+    type: ConfigOptionType.String,
+    config_key: 'PAPERLESS_OCR_CORRECTION_ENDPOINT',
     category: ConfigCategory.OCR,
   },
   {
@@ -345,6 +379,10 @@ export interface PaperlessConfig extends ObjectWithId {
   rotate_pages_threshold: number
   max_image_pixels: number
   color_conversion_strategy: ColorConvertConfig
+  ocr_backend: OCRBackendConfig
+  ocr_correction_enabled: boolean
+  ocr_correction_model: string
+  ocr_correction_endpoint: string
   user_args: object
   app_logo: string
   app_title: string

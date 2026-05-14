@@ -94,6 +94,12 @@ scripts/nuke
 /paperless.conf
 /consume/
 /export/
+/vault/
+
+# Local debugging artifacts
+/downloaded_main.js
+/src/test.txt
+/src/test_doc.pdf
 
 # this is where the compiled frontend is moved to.
 /src/documents/static/frontend/

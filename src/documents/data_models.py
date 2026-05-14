@@ -184,7 +184,7 @@ class ConsumableDocument:
 
         # Get the file type once at init
         # Note this function isn't called when the object is unpickled
-        self.mime_type = magic.from_file(self.original_file, mime=True)
+        self.mime_type = magic.from_file(str(self.original_file), mime=True)
 
 
 class ConsumeFileDuplicateResult(TypedDict):

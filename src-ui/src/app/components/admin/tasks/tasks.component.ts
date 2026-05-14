@@ -32,6 +32,10 @@ import { ToastService } from 'src/app/services/toast.service'
 import { ConfirmDialogComponent } from '../../common/confirm-dialog/confirm-dialog.component'
 import { PageHeaderComponent } from '../../common/page-header/page-header.component'
 import { LoadingComponentWithPermissions } from '../../loading-component/loading.component'
+import {
+  FileStatusPhase,
+  WebsocketStatusService,
+} from 'src/app/services/websocket-status.service'
 
 export enum TaskSection {
   All = 'all',
@@ -154,6 +158,7 @@ export class TasksComponent
   private modalService = inject(NgbModal)
   private readonly router = inject(Router)
   private readonly toastService = inject(ToastService)
+  private readonly websocketStatusService = inject(WebsocketStatusService)
 
   readonly TaskSection = TaskSection
   readonly sections = [
@@ -452,7 +457,10 @@ export class TasksComponent
   }
 
   sectionShowsResults(section: TaskSection): boolean {
-    return section !== TaskSection.InProgress
+    return (
+      section !== TaskSection.InProgress ||
+      this.visibleTasks.some((t) => this.taskProgress(t) !== null)
+    )
   }
 
   setSection(section: TaskSection) {
@@ -468,6 +476,30 @@ export class TasksComponent
   setTriggerSource(triggerSource: PaperlessTaskTriggerSource | null) {
     this.selectedTriggerSource = triggerSource
     this.clearSelection()
+  }
+
+  taskProgress(task: PaperlessTask): number | null {
+    const status = this.websocketStatusService
+      .getConsumerStatus()
+      .find((s) => s.taskId === task.task_id)
+    return status ? status.getProgress() : null
+  }
+
+  taskProgressType(task: PaperlessTask): string {
+    const status = this.websocketStatusService
+      .getConsumerStatus()
+      .find((s) => s.taskId === task.task_id)
+    if (status) {
+      switch (status.phase) {
+        case FileStatusPhase.SUCCESS:
+          return 'success'
+        case FileStatusPhase.FAILED:
+          return 'danger'
+        default:
+          return 'secondary'
+      }
+    }
+    return 'secondary'
   }
 
   taskTypeOptionCount(taskType: PaperlessTaskType | null): number {

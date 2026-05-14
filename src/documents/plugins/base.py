@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Final
 
 from documents.data_models import ConsumableDocument
+from documents.data_models import ConsumeFileSuccessResult
 from documents.data_models import DocumentMetadataOverrides
 from documents.plugins.helpers import ProgressManager
 
@@ -87,7 +88,7 @@ class ConsumeTaskPlugin(abc.ABC):
         """
 
     @abc.abstractmethod
-    def run(self) -> str | None:
+    def run(self) -> str | ConsumeFileSuccessResult | None:
         """
         The bulk of plugin processing, this does whatever action the plugin is for.
 

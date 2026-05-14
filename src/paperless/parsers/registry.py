@@ -197,12 +197,16 @@ class ParserRegistry:
         that log output is predictable; scoring determines which parser wins
         at runtime regardless of registration order.
         """
+        from paperless.parsers.ai import AIDocumentParser
         from paperless.parsers.mail import MailDocumentParser
+        from paperless.parsers.paddle import PaddleOCRDocumentParser
         from paperless.parsers.remote import RemoteDocumentParser
         from paperless.parsers.tesseract import RasterisedDocumentParser
         from paperless.parsers.text import TextDocumentParser
         from paperless.parsers.tika import TikaDocumentParser
 
+        self.register_builtin(AIDocumentParser)
+        self.register_builtin(PaddleOCRDocumentParser)
         self.register_builtin(TextDocumentParser)
         self.register_builtin(RemoteDocumentParser)
         self.register_builtin(TikaDocumentParser)

@@ -87,9 +87,9 @@ def maybe_override_pixel_limit() -> None:
 
 
 def run_subprocess(
-    arguments: list[str],
+    arguments: list[str | Path],
     env: dict[str, str] | None = None,
-    logger: logging.Logger | None = None,
+    logger: logging.Logger | logging.LoggerAdapter | None = None,
     *,
     check_exit_code: bool = True,
     log_stdout: bool = True,
@@ -99,6 +99,7 @@ def run_subprocess(
     Runs a subprocess and logs its output, checking return code if requested
     """
 
+    arguments = [str(arg) for arg in arguments]
     proc_name = arguments[0]
 
     completed_proc = run(args=arguments, env=env, capture_output=True, check=False)

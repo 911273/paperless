@@ -76,15 +76,18 @@ class WorkflowTriggerPlugin(
         """
         Get overrides from matching workflows
         """
-        overrides, msg = run_workflows(
+        result = run_workflows(
             trigger_type=WorkflowTrigger.WorkflowTriggerType.CONSUMPTION,
             document=self.input_doc,
             logging_group=None,
             overrides=DocumentMetadataOverrides(),
         )
-        if overrides:
-            self.metadata.update(overrides)
-        return msg
+        if result:
+            overrides, msg = result
+            if overrides:
+                self.metadata.update(overrides)
+            return msg
+        return None
 
 
 class ConsumerError(Exception):
@@ -125,7 +128,7 @@ def should_produce_archive(
     parser: "ParserProtocol",
     mime_type: str,
     document_path: Path,
-    log: logging.Logger | None = None,
+    log: logging.Logger | logging.LoggerAdapter | None = None,
 ) -> bool:
     """Return True if a PDF/A archive should be produced for this document.
 
@@ -190,21 +193,19 @@ def should_produce_archive(
 
 
 class ConsumerPluginMixin:
-    if TYPE_CHECKING:
-        from logging import Logger
-        from logging import LoggerAdapter
+    input_doc: ConsumableDocument
+    metadata: DocumentMetadataOverrides
+    status_mgr: ProgressManager
+    task_id: str
+    filename: str
 
-        log: "LoggerAdapter"  # type: ignore[type-arg]
 
     def __init__(
         self,
-        input_doc: ConsumableDocument,
-        metadata: DocumentMetadataOverrides,
-        status_mgr: ProgressManager,
-        base_tmp_dir: Path,
-        task_id: str,
+        *args,
+        **kwargs,
     ) -> None:
-        super().__init__(input_doc, metadata, status_mgr, base_tmp_dir, task_id)
+        super().__init__(*args, **kwargs)
 
         self.renew_logging_group()
 
@@ -244,11 +245,11 @@ class ConsumerPluginMixin:
 
 
 class ConsumerPlugin(
+    ConsumerPluginMixin,
     AlwaysRunPluginMixin,
     NoSetupPluginMixin,
     NoCleanupPluginMixin,
     LoggingMixin,
-    ConsumerPluginMixin,
     ConsumeTaskPlugin,
 ):
     logging_name = LOGGING_NAME
@@ -383,7 +384,7 @@ class ConsumerPlugin(
         )
         script_env["DOCUMENT_CORRESPONDENT"] = str(document.correspondent)
         script_env["DOCUMENT_TAGS"] = str(
-            ",".join(document.tags.all().values_list("name", flat=True)),
+            ",".join(document.tags.all().values_list("name", flat=True)),  # type: ignore[attr-defined]
         )
         script_env["DOCUMENT_ORIGINAL_FILENAME"] = str(document.original_filename)
         script_env["TASK_ID"] = self.task_id or ""
@@ -424,12 +425,13 @@ class ConsumerPlugin(
 
             # Determine the parser class.
 
-            mime_type = magic.from_file(self.working_copy, mime=True)
+            mime_type = magic.from_file(str(self.working_copy), mime=True)
 
             self.log.debug(f"Detected mime type: {mime_type}")
 
             if (
                 Path(self.filename).suffix.lower() == ".pdf"
+                and settings.CONSUMER_PDF_RECOVERABLE_MIME_TYPES
                 and mime_type in settings.CONSUMER_PDF_RECOVERABLE_MIME_TYPES
             ):
                 try:
@@ -446,7 +448,7 @@ class ConsumerPlugin(
                         ],
                         logger=self.log,
                     )
-                    mime_type = magic.from_file(self.working_copy, mime=True)
+                    mime_type = magic.from_file(str(self.working_copy), mime=True)
                     self.log.debug(f"Detected mime type after qpdf: {mime_type}")
                     # Save the original file for later
                     self.unmodified_original = (
@@ -545,7 +547,10 @@ class ConsumerPlugin(
                             ConsumerStatusShortMessage.PARSE_DATE,
                         )
                         with get_date_parser() as date_parser:
-                            date = next(date_parser.parse(self.filename, text), None)
+                            date = next(
+                                date_parser.parse(self.filename, text or ""),
+                                None,
+                            )
                     archive_path = document_parser.get_archive_path()
                     page_count = document_parser.get_page_count(
                         self.working_copy,
@@ -584,7 +589,7 @@ class ConsumerPlugin(
                 # now that everything is done, we can start to store the document
                 # in the system. This will be a transaction and reasonably fast.
                 try:
-                    with transaction.atomic():
+                    with transaction.atomic():  # type: ignore[attr-defined]
                         # store the document.
                         if self.input_doc.root_document_id:
                             # If this is a new version of an existing document, we need
@@ -630,19 +635,19 @@ class ConsumerPlugin(
                                 LogEntry.objects.log_create(
                                     instance=root_doc,
                                     changes={
-                                        "Version Added": ["None", original_document.id],
+                                        "Version Added": ["None", original_document.pk],
                                     },
                                     action=LogEntry.Action.UPDATE,
                                     actor=actor,
                                     additional_data={
                                         "reason": "Version added",
-                                        "version_id": original_document.id,
+                                        "version_id": original_document.pk,
                                     },
                                 )
                             document = original_document
                         else:
                             document = self._store(
-                                text=text,
+                                text=text or "",
                                 date=date,
                                 page_count=page_count,
                                 mime_type=mime_type,
@@ -667,7 +672,7 @@ class ConsumerPlugin(
 
                         # After everything is in the database, copy the files into
                         # place. If this fails, we'll also rollback the transaction.
-                        with FileLock(settings.MEDIA_LOCK):
+                        with FileLock(str(settings.MEDIA_LOCK)):
                             generated_filename = generate_unique_filename(document)
                             if (
                                 len(str(generated_filename))
@@ -803,13 +808,13 @@ class ConsumerPlugin(
         )
 
         return parse_w_workflow_placeholders(
-            title,
-            correspondent_name,
-            doc_type_name,
-            owner_username,
-            local_added,
-            self.filename,
-            self.filename,
+            text=title,
+            correspondent_name=correspondent_name or "",
+            doc_type_name=doc_type_name or "",
+            owner_username=owner_username or "",
+            local_added=local_added,
+            original_filename=self.filename,
+            filename=self.filename,
         )
 
     def _store(
@@ -952,11 +957,11 @@ class ConsumerPlugin(
 
 
 class ConsumerPreflightPlugin(
+    ConsumerPluginMixin,
     NoCleanupPluginMixin,
     NoSetupPluginMixin,
     AlwaysRunPluginMixin,
     LoggingMixin,
-    ConsumerPluginMixin,
     ConsumeTaskPlugin,
 ):
     NAME: str = "ConsumerPreflightPlugin"
@@ -1033,10 +1038,10 @@ class ConsumerPreflightPlugin(
         """
         Ensure all required directories exist before attempting to use them
         """
-        settings.SCRATCH_DIR.mkdir(parents=True, exist_ok=True)
-        settings.THUMBNAIL_DIR.mkdir(parents=True, exist_ok=True)
-        settings.ORIGINALS_DIR.mkdir(parents=True, exist_ok=True)
-        settings.ARCHIVE_DIR.mkdir(parents=True, exist_ok=True)
+        Path(settings.SCRATCH_DIR).mkdir(parents=True, exist_ok=True)
+        Path(settings.THUMBNAIL_DIR).mkdir(parents=True, exist_ok=True)
+        Path(settings.ORIGINALS_DIR).mkdir(parents=True, exist_ok=True)
+        Path(settings.ARCHIVE_DIR).mkdir(parents=True, exist_ok=True)
 
     def run(self) -> None:
         self._send_progress(
@@ -1054,11 +1059,11 @@ class ConsumerPreflightPlugin(
 
 
 class AsnCheckPlugin(
+    ConsumerPluginMixin,
     NoCleanupPluginMixin,
     NoSetupPluginMixin,
     AlwaysRunPluginMixin,
     LoggingMixin,
-    ConsumerPluginMixin,
     ConsumeTaskPlugin,
 ):
     NAME: str = "AsnCheckPlugin"

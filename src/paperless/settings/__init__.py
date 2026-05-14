@@ -34,6 +34,8 @@ logger = logging.getLogger("paperless.settings")
 for path in [
     os.getenv("PAPERLESS_CONFIGURATION_PATH"),
     "../paperless.conf",
+    "../.env",
+    ".env",
     "/etc/paperless.conf",
     "/usr/local/etc/paperless.conf",
 ]:
@@ -236,7 +238,7 @@ WHITENOISE_STATIC_PREFIX = "/static/"
 
 STORAGES = {
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+        "BACKEND": "whitenoise.storage.StaticFilesStorage",
     },
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
 }
@@ -882,6 +884,11 @@ OCR_PAGES = get_int_from_env("PAPERLESS_OCR_PAGES")
 # The default language that tesseract will attempt to use when parsing
 # documents.  It should be a 3-letter language code consistent with ISO 639.
 OCR_LANGUAGE = os.getenv("PAPERLESS_OCR_LANGUAGE", "eng")
+
+# OCR Backend: tesseract | paddle | ai
+# paddle = PaddleOCR (recommended for Vietnamese documents)
+# ai = AI Vision model (Ollama/OpenAI)
+OCR_BACKEND = os.getenv("PAPERLESS_OCR_BACKEND", "tesseract")
 
 # OCRmyPDF --output-type options are available.
 OCR_OUTPUT_TYPE = os.getenv("PAPERLESS_OCR_OUTPUT_TYPE", "pdfa")

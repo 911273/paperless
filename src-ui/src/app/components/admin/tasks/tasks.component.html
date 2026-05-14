@@ -143,7 +143,13 @@
           <th scope="col" class="name-col-header" i18n>Name</th>
           <th scope="col" class="d-none d-lg-table-cell created-col" i18n>Created</th>
           @if (sectionShowsResults(section)) {
-            <th scope="col" class="d-none d-lg-table-cell results-col" i18n>Results</th>
+            <th scope="col" class="d-none d-lg-table-cell results-col">
+              @if (section === TaskSection.InProgress) {
+                <ng-container i18n>Progress</ng-container>
+              } @else {
+                <ng-container i18n>Results</ng-container>
+              }
+            </th>
           }
           <th scope="col" class="d-table-cell d-lg-none" i18n>Info</th>
           <th scope="col" class="actions-col" i18n>Actions</th>
@@ -177,6 +183,12 @@
             <td class="d-none d-lg-table-cell created-col">{{ task.date_created | customDate:'short' }}</td>
             @if (sectionShowsResults(section)) {
               <td class="d-none d-lg-table-cell results-col">
+                @if (taskProgress(task) !== null) {
+                  <div class="d-flex align-items-center gap-2">
+                    <ngb-progressbar class="flex-grow-1" [value]="taskProgress(task)" [max]="1" [type]="taskProgressType(task)" [height]="'15px'"></ngb-progressbar>
+                    <span class="small text-muted">{{ taskProgress(task) | percent }}</span>
+                  </div>
+                }
                 @if (taskHasLongResultMessage(task)) {
                   <div class="result" (click)="expandTask(task); $event.stopPropagation();"
                     [ngbPopover]="resultPopover" popoverClass="shadow small mobile" triggers="mouseenter:mouseleave" container="body">

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from django.conf import settings
+from django.core.checks import CheckMessage
 from django.core.checks import Error
 from django.core.checks import Tags
 from django.core.checks import Warning
@@ -21,7 +22,10 @@ writeable_hint = (
 )
 
 
-def path_check(var: str, directory: Path) -> list[Error]:
+def path_check(var: str, directory: Path | str | None) -> list[Error]:
+    if directory is None:
+        return []
+    directory = Path(directory)
     messages: list[Error] = []
     if directory:
         if not directory.is_dir():
@@ -72,7 +76,7 @@ def paths_check(app_configs: Any, **kwargs: Any) -> list[Error]:
 
 
 @register()
-def binaries_check(app_configs: Any, **kwargs: Any) -> list[Error]:
+def binaries_check(app_configs: Any, **kwargs: Any) -> list[Warning]:
     """
     Paperless requires the existence of a few binaries, so we do some checks
     for those here.
@@ -81,10 +85,10 @@ def binaries_check(app_configs: Any, **kwargs: Any) -> list[Error]:
     error = "Paperless can't find {}. Without it, consumption is impossible."
     hint = "Either it's not in your ${PATH} or it's not installed."
 
-    binaries = (settings.CONVERT_BINARY, "tesseract", "gs")
+    binaries = (settings.CONVERT_BINARY, "tesseract", settings.GS_BINARY)
 
     check_messages = []
-    for binary in binaries:
+    for binary in filter(None, binaries):
         if shutil.which(binary) is None:
             check_messages.append(Warning(error.format(binary), hint))
 
@@ -113,13 +117,13 @@ def settings_values_check(app_configs: Any, **kwargs: Any) -> list[Error | Warni
     Validates at least some of the user provided settings
     """
 
-    def _ocrmypdf_settings_check():
+    def _ocrmypdf_settings_check() -> list[Error | Warning]:
         """
         Validates some of the arguments which will be provided to ocrmypdf
         against the valid options.  Use "ocrmypdf --help" to see the valid
         inputs
         """
-        msgs = []
+        msgs: list[Error | Warning] = []
         if settings.OCR_OUTPUT_TYPE not in {
             "pdfa",
             "pdf",
@@ -146,25 +150,25 @@ def settings_values_check(app_configs: Any, **kwargs: Any) -> list[Error | Warni
             msgs.append(Error(f'OCR clean mode "{settings.OCR_CLEAN}" is not valid'))
         return msgs
 
-    def _timezone_validate():
+    def _timezone_validate() -> list[Error | Warning]:
         """
         Validates the user provided timezone is a valid timezone
         """
         import zoneinfo
 
-        msgs = []
+        msgs: list[Error | Warning] = []
         if settings.TIME_ZONE not in zoneinfo.available_timezones():
             msgs.append(
                 Error(f'Timezone "{settings.TIME_ZONE}" is not a valid timezone'),
             )
         return msgs
 
-    def _email_certificate_validate():
-        msgs = []
+    def _email_certificate_validate() -> list[Error | Warning]:
+        msgs: list[Error | Warning] = []
         # Existence checks
         if (
             settings.EMAIL_CERTIFICATE_FILE is not None
-            and not settings.EMAIL_CERTIFICATE_FILE.is_file()
+            and not Path(settings.EMAIL_CERTIFICATE_FILE).is_file()
         ):
             msgs.append(
                 Error(
@@ -173,15 +177,15 @@ def settings_values_check(app_configs: Any, **kwargs: Any) -> list[Error | Warni
             )
         return msgs
 
-    return (
-        _ocrmypdf_settings_check()
-        + _timezone_validate()
-        + _email_certificate_validate()
-    )
+    return [
+        *_ocrmypdf_settings_check(),
+        *_timezone_validate(),
+        *_email_certificate_validate(),
+    ]
 
 
 @register()
-def audit_log_check(app_configs: Any, **kwargs: Any) -> list[Error]:
+def audit_log_check(app_configs: Any, **kwargs: Any) -> list[Warning]:
     db_conn = connections["default"]
     all_tables = db_conn.introspection.table_names()
     result = []
@@ -342,8 +346,11 @@ def check_remote_parser_configured(app_configs: Any, **kwargs: Any) -> list[Erro
 
 
 def get_tesseract_langs():
+    tesseract_path = shutil.which("tesseract")
+    if tesseract_path is None:
+        return []
     proc = subprocess.run(
-        [shutil.which("tesseract"), "--list-langs"],
+        [tesseract_path, "--list-langs"],
         capture_output=True,
     )
 
@@ -354,8 +361,11 @@ def get_tesseract_langs():
 
 
 @register()
-def check_default_language_available(app_configs: Any, **kwargs: Any) -> list[Error]:
-    errs = []
+def check_default_language_available(
+    app_configs: Any,
+    **kwargs: Any,
+) -> list[Error | Warning]:
+    errs: list[Error | Warning] = []
 
     if not settings.OCR_LANGUAGE:
         errs.append(
